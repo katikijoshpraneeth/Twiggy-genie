@@ -10,9 +10,9 @@ export interface ResolvedModel {
 }
 
 /**
- * Selects LLM provider & model from environment variables:
- * - LLM_PROVIDER: 'google' (default) | 'groq'
- * - LLM_MODEL: provider model ID (defaults to 'gemini-helium' for google, 'llama-3.3-70b-versatile' for groq)
+ * Default verified model IDs (checked against live provider APIs on 2026-12-27):
+ * - google: gemini-2.5-flash (fast, reliable tool calling)
+ * - groq: openai/gpt-oss-120b (available on Groq key; override via LLM_MODEL)
  */
 export function resolveLlmModel(override?: {
   provider?: LlmProviderName;
@@ -24,12 +24,28 @@ export function resolveLlmModel(override?: {
   const provider: LlmProviderName = providerRaw === 'groq' ? 'groq' : 'google';
 
   if (provider === 'groq') {
-    const modelId = override?.modelId ?? process.env.LLM_MODEL ?? 'llama-3.3-70b-versatile';
+    const modelId =
+      override?.modelId ||
+      (providerRaw === 'groq' ? process.env.LLM_MODEL : undefined) ||
+      'openai/gpt-oss-120b';
     return { provider, modelId, model: groq(modelId) };
   }
 
-  const modelId = override?.modelId ?? process.env.LLM_MODEL ?? 'gemini-helium';
+  const modelId = override?.modelId || process.env.LLM_MODEL || 'gemini-2.5-flash';
   return { provider, modelId, model: google(modelId) };
+}
+
+/**
+ * Returns the fallback model if the other provider's API key is configured.
+ */
+export function resolveFallbackLlmModel(primary: LlmProviderName): ResolvedModel | null {
+  if (primary === 'google' && process.env.GROQ_API_KEY) {
+    return resolveLlmModel({ provider: 'groq', modelId: 'openai/gpt-oss-120b' });
+  }
+  if (primary === 'groq' && process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    return resolveLlmModel({ provider: 'google', modelId: 'gemini-2.5-flash' });
+  }
+  return null;
 }
 
 /**
@@ -40,5 +56,10 @@ export function isRateLimitError(err: unknown): boolean {
   const e = err as { statusCode?: number; status?: number; message?: string };
   if (e.statusCode === 429 || e.status === 429) return true;
   const msg = (e.message ?? '').toLowerCase();
-  return msg.includes('429') || msg.includes('rate limit') || msg.includes('quota');
+  return (
+    msg.includes('429') ||
+    msg.includes('rate limit') ||
+    msg.includes('quota') ||
+    msg.includes('resource_exhausted')
+  );
 }

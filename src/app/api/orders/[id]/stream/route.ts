@@ -2,6 +2,7 @@ import { getSessionUserId } from '@/lib/auth/session';
 import { getCommerceService } from '@/lib/commerce/runtime';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 export async function GET(
   req: Request,
@@ -61,6 +62,7 @@ export async function GET(
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
     },
   });
 }

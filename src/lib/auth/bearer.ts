@@ -35,6 +35,18 @@ export async function createMcpTokenForUser(
   return { id, label, token: rawToken, prefix, createdAt };
 }
 
+export async function revokeMcpTokenById(tokenId: string): Promise<void> {
+  try {
+    const db = getDb();
+    await db
+      .update(mcpTokens)
+      .set({ revokedAt: new Date() })
+      .where(eq(mcpTokens.id, tokenId));
+  } catch {
+    // Best-effort cleanup
+  }
+}
+
 /**
  * Extracts and verifies `Authorization: Bearer <token>` against hashed mcp_tokens.
  * Returns the verified userId, or null if missing/invalid/revoked.

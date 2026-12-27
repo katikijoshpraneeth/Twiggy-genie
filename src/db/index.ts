@@ -4,9 +4,13 @@ import * as schema from './schema';
 
 const globalForDb = globalThis as unknown as {
   __twiggyPool?: Pool;
+  __twiggyDb?: ReturnType<typeof drizzle<typeof schema>>;
 };
 
 export function getDb() {
+  if (globalForDb.__twiggyDb) {
+    return globalForDb.__twiggyDb;
+  }
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('DATABASE_URL environment variable is required.');
@@ -17,10 +21,10 @@ export function getDb() {
       connectionString,
       max: 5,
     });
-  if (process.env.NODE_ENV !== 'production') {
-    globalForDb.__twiggyPool = pool;
-  }
-  return drizzle(pool, { schema });
+  globalForDb.__twiggyPool = pool;
+  const db = drizzle(pool, { schema });
+  globalForDb.__twiggyDb = db;
+  return db;
 }
 
 export type Database = ReturnType<typeof getDb>;

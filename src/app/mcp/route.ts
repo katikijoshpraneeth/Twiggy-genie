@@ -4,9 +4,22 @@ import { getCommerceService } from '@/lib/commerce/runtime';
 import { createTwiggyMcpServer } from '@/lib/mcp/server';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 async function handleMcpRequest(req: Request): Promise<Response> {
-  const userId = await verifyBearerFromRequest(req);
+  let userId: string | null = null;
+  try {
+    userId = await verifyBearerFromRequest(req);
+  } catch (err) {
+    return new Response(
+      JSON.stringify({
+        error: 'internal_error',
+        message: err instanceof Error ? err.message : 'Authentication check failed.',
+      }),
+      { status: 500, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
   if (!userId) {
     return new Response(
       JSON.stringify({
@@ -24,7 +37,10 @@ async function handleMcpRequest(req: Request): Promise<Response> {
   }
 
   const service = getCommerceService();
-  const handler = createMcpHandler(() => createTwiggyMcpServer(service, userId));
+  // Serves modern (2026-07-28) Streamable HTTP and falls back statelessly for 2025 clients.
+  const handler = createMcpHandler(() => createTwiggyMcpServer(service, userId), {
+    legacy: 'stateless',
+  });
   return handler.fetch(req);
 }
 

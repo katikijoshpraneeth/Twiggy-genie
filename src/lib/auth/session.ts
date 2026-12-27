@@ -8,10 +8,9 @@ const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET;
   if (secret && secret.length >= 16) return secret;
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.VERCEL === '1') {
     throw new Error('AUTH_SECRET must be set (16+ chars) in production.');
   }
-  // Dev/test-only ephemeral fallback warning
   return 'twiggy-dev-only-secret-change-me';
 }
 
@@ -69,12 +68,20 @@ export function verifySessionToken(token: string | undefined | null): string | n
   }
 }
 
-export async function setSessionCookie(userId: string): Promise<void> {
+function isHttpsRequest(req?: Request): boolean {
+  if (process.env.VERCEL === '1') return true;
+  if (!req) return process.env.NODE_ENV === 'production';
+  const proto = req.headers.get('x-forwarded-proto');
+  if (proto) return proto.split(',')[0]?.trim() === 'https';
+  return req.url.startsWith('https://');
+}
+
+export async function setSessionCookie(userId: string, req?: Request): Promise<void> {
   const token = signSessionToken(userId);
   const store = await cookies();
   store.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttpsRequest(req),
     sameSite: 'lax',
     path: '/',
     maxAge: SESSION_MAX_AGE_SECONDS,

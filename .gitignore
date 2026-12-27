@@ -33,3 +33,6 @@ next-env.d.ts
 
 # eval checkpoints
 evals/checkpoint.json
+
+.vercel
+.env*

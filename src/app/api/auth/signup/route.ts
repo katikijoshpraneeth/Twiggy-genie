@@ -76,6 +76,6 @@ export async function POST(req: Request) {
     });
   });
 
-  await setSessionCookie(userId);
+  await setSessionCookie(userId, req);
   return NextResponse.json({ user_id: userId, email: normalizedEmail, name }, { status: 201 });
 }
